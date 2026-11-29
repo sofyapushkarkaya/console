@@ -43,12 +43,20 @@ public class TelegramPlatform extends TelegramLongPollingBot implements BotPlatf
         if (update.hasMessage() && update.getMessage().hasText()) {
             String userId = update.getMessage().getChatId().toString();
             String text = update.getMessage().getText();
+
+            //соо
+            System.out.println("👤 [Входящее] User " + userId + ": " + text);
+
             game.onMessageReceived(userId, text);
         }
         else if (update.hasCallbackQuery()) {
             String userId = update.getCallbackQuery().getMessage().getChatId().toString();
             String callbackData = update.getCallbackQuery().getData();
             String answer = callbackData.replace("answer_", "");
+
+            //нажатие на кнопку
+            System.out.println("👆 [Кнопка] User " + userId + ": " + answer);
+
             try {
                 execute(new AnswerCallbackQuery(update.getCallbackQuery().getId()));
             } catch (TelegramApiException e) {
@@ -60,6 +68,9 @@ public class TelegramPlatform extends TelegramLongPollingBot implements BotPlatf
 
     @Override
     public void sendMessage(String userId, String text) {
+        // лог исходящего соо
+        System.out.println("БОТ___ [Бот -> " + userId + "]: " + text);
+
         SendMessage message = new SendMessage();
         message.setChatId(userId);
         message.setText(text);
@@ -72,6 +83,9 @@ public class TelegramPlatform extends TelegramLongPollingBot implements BotPlatf
 
     @Override
     public void sendQuestionWithButtons(String userId, Question question) {
+        //лог вопроса с кнопками
+        System.out.println("БОТ___[Вопрос -> " + userId + "]: " + question.question());
+
         SendMessage message = new SendMessage();
         message.setChatId(userId);
         message.setText(question.question());
