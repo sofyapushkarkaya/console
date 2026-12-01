@@ -223,6 +223,9 @@ public class BelieveGame implements Bot {
         }
 
         Difficulty diff = Difficulty.fromNumber(choice);
+        if (choice < 1 || choice > 3) {
+            platform.sendMessage(userId, "Вы ввели что-то странное. По умолчанию выбран средний уровень.");
+        }
         session.setDifficulty(diff);
         session.setAwaitingDifficultyChoice(false);
 
