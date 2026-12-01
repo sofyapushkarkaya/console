@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class userSession {
+public class UserSession {
 
     private final String userId;
 
@@ -30,7 +30,7 @@ public class userSession {
     private String tempFactText;
     private boolean tempIsTrue;
 
-    public userSession(String userId) {
+    public UserSession(String userId) {
         this.userId = userId;
     }
 

@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class BelieveGame implements Bot {
     private BotPlatform platform;
-    private final Map<String, userSession> sessions = new ConcurrentHashMap<>();
+    private final Map<String, UserSession> sessions = new ConcurrentHashMap<>();
 
     public BelieveGame(BotPlatform platform) {
         this.platform = platform;
@@ -24,12 +24,12 @@ public class BelieveGame implements Bot {
     }
 
     // Для доступа из MainTelegram
-    public Map<String, userSession> getSessions() {
+    public Map<String, UserSession> getSessions() {
         return sessions;
     }
 
     // Обработка таймаута (вызывается из MainTelegram)
-    public void handleTimeout(String userId, userSession session) {
+    public void handleTimeout(String userId, UserSession session) {
         platform.sendMessage(userId, "Время вышло! Вы не успели ответить. Это ошибка.");
         session.setWrongStreak(session.getWrongStreak() + 1);
         session.resetTimer();
@@ -46,7 +46,7 @@ public class BelieveGame implements Bot {
 
     @Override
     public void onMessageReceived(String userId, String text) {
-        userSession session = sessions.computeIfAbsent(userId, userSession::new);
+        UserSession session = sessions.computeIfAbsent(userId, UserSession::new);
 
         //0. по личному запросу тестировщика - обработка одного из ответов
         if (text.toLowerCase().contains("ты тварь")) {
@@ -160,7 +160,7 @@ public class BelieveGame implements Bot {
         return text.equalsIgnoreCase("/category") || text.equalsIgnoreCase("\\category");
     }
 
-    private void selectCategory(String userId, userSession session) {
+    private void selectCategory(String userId, UserSession session) {
         List<String> categories = StatementData.getAllCategories();
         if (categories.size() <= 1) {
             platform.sendMessage(userId, "Пока нет ни одного факта. Попробуйте позже.");
@@ -174,7 +174,7 @@ public class BelieveGame implements Bot {
         session.setAwaitingCategoryChoice(true);
     }
 
-    private void handleCategoryChoice(String userId, String text, userSession session) {
+    private void handleCategoryChoice(String userId, String text, UserSession session) {
         List<String> categories = StatementData.getAllCategories();
         String categoryName = "Все";
         int choice;
@@ -206,7 +206,7 @@ public class BelieveGame implements Bot {
                 "3. Сложный (1 ошибка + 15 секунд)");
     }
 
-    private void handleDifficultyChoice(String userId, String text, userSession session) {
+    private void handleDifficultyChoice(String userId, String text, UserSession session) {
         int choice;
         try {
             choice = Integer.parseInt(text.trim());
@@ -232,7 +232,7 @@ public class BelieveGame implements Bot {
         startNewRound(userId, session);
     }
 
-    private void handleAnswer(String userId, String text, userSession session) {
+    private void handleAnswer(String userId, String text, UserSession session) {
         String answer = text.trim().toLowerCase();
         boolean isCorrect;
         Statement current = session.getCurrentStatement();
@@ -293,7 +293,7 @@ public class BelieveGame implements Bot {
         startNewRound(userId, session);
     }
 
-    private boolean checkGameOver(String userId, userSession session) {
+    private boolean checkGameOver(String userId, UserSession session) {
         boolean isGameOver = false;
 
         if (session.getDifficulty() == Difficulty.HARD) {
@@ -310,7 +310,7 @@ public class BelieveGame implements Bot {
         return isGameOver;
     }
 
-    private void startNewRound(String userId, userSession session) {
+    private void startNewRound(String userId, UserSession session) {
         if (!session.hasStatements()) {
             platform.sendMessage(userId, "Нет фактов для игры. Завершаю работу.");
             return;
@@ -333,7 +333,7 @@ public class BelieveGame implements Bot {
         session.startTimer();
     }
 
-    private void printFinalStatistics(String userId, userSession session) {
+    private void printFinalStatistics(String userId, UserSession session) {
         platform.sendMessage(userId, "----------СТАТИСТИКА:");
         platform.sendMessage(userId, "У вас " + session.getCorrectAnswers() + " из "
                 + session.getTotalAnswers() + " правильных ответов.");
@@ -344,7 +344,7 @@ public class BelieveGame implements Bot {
         }
     }
 
-    private void handleAddFactSteps(String userId, String text, userSession session) {
+    private void handleAddFactSteps(String userId, String text, UserSession session) {
         FactStep step = session.getAddFactStep();
 
         if (step == FactStep.CATEGORY) {
@@ -398,7 +398,7 @@ public class BelieveGame implements Bot {
             platform.sendMessage(userId, "Факт успешно добавлен в категорию '" + newStatement.getCategory() + "'!");
         }
     }
-    private void restoreContext(String userId, userSession session) {
+    private void restoreContext(String userId, UserSession session) {
         // 1. Если пользователь сейчас добавляет факт — напоминаем шаг
         if (session.getAddFactStep() != FactStep.DO_NOTHING) {
             switch (session.getAddFactStep()) {

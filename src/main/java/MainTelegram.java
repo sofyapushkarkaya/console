@@ -1,6 +1,6 @@
 import logic.BelieveGame;
 import logic.Difficulty;
-import logic.userSession;
+import logic.UserSession;
 import view.TelegramPlatform;
 import org.telegram.telegrambots.meta.TelegramBotsApi;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
@@ -27,9 +27,9 @@ public class MainTelegram {
             //фоновый таймер
             ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
             scheduler.scheduleAtFixedRate(() -> {
-                for (Map.Entry<String, userSession> entry : game.getSessions().entrySet()) {
+                for (Map.Entry<String, UserSession> entry : game.getSessions().entrySet()) {
                     String userId = entry.getKey();
-                    userSession session = entry.getValue();
+                    UserSession session = entry.getValue();
 
                     if (session.getDifficulty() == Difficulty.HARD
                             && session.getCurrentStatement() != null
