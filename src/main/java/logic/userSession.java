@@ -34,7 +34,6 @@ public class userSession {
         this.userId = userId;
     }
 
-    // --- ГЕТТЕРЫ И СЕТТЕРЫ ---
 
     public FactStep getAddFactStep() { return addFactStep; }
     public void setAddFactStep(FactStep addFactStep) { this.addFactStep = addFactStep; }
@@ -54,7 +53,6 @@ public class userSession {
     public boolean isAwaitingDifficultyChoice() { return awaitingDifficultyChoice; }
     public void setAwaitingDifficultyChoice(boolean awaitingDifficultyChoice) { this.awaitingDifficultyChoice = awaitingDifficultyChoice; }
 
-    // --- ТАЙМЕР ---
 
     public void startTimer() {
         this.questionStartTime = System.currentTimeMillis();

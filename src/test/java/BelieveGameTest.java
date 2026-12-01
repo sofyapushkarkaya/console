@@ -44,17 +44,16 @@ public class BelieveGameTest {
     public void testAddFact() {
         game.onMessageReceived("User1", "/add_fact");
 
-        // Шаг 1: Выбор категории. Если файл пуст, getAllCategories() вернет ["Все"] (1 элемент).
+        // Выбор категории. Если файл пуст, getAllCategories() вернет ["Все"] (1 элемент).
         // Если файл полон, выберем "1". В любом случае должен пойти следующий шаг.
         game.onMessageReceived("User1", "1");
 
-        // Шаг 2: Текст факта
         game.onMessageReceived("User1", "Новый факт про животных");
 
-        // Шаг 3: Правда/Ложь
+        // Правда/Ложь
         game.onMessageReceived("User1", "правда");
 
-        // Шаг 4: Пояснение
+        //Пояснение
         game.onMessageReceived("User1", "Это пояснение");
 
         assertTrue(fakePlatform.hasMessageContaining("Факт успешно добавлен"),
@@ -70,7 +69,7 @@ public class BelieveGameTest {
     @Test
     public void testRestartCommand() {
         game.onMessageReceived("User1", "привет"); // Триггер выбора категории
-        game.onMessageReceived("User1", "1");      // Выбор категории
+        game.onMessageReceived("User1", "1");
 
         // Если игра началась, ответим на вопрос. Если нет (нет фактов), пропустим.
         if (!fakePlatform.questions.isEmpty()) {

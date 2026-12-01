@@ -67,7 +67,6 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // 2. Справка
         if (isHelpCommand(text)) {
             String helpText = "Я - бот верю\\не верю\n\n" +
                     "ПРАВИЛА ИГРЫ:\nнужно отвечать верю или не верю\n\n" +
@@ -83,7 +82,6 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // 3. Добавление факта
         if (text.equalsIgnoreCase("/add_fact") || text.equalsIgnoreCase("\\add_fact")) {
             session.setAddFactStep(FactStep.CATEGORY);
             List<String> categories = StatementData.getAllCategories();
@@ -95,13 +93,11 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // 4. Шаги добавления факта
         if (session.getAddFactStep() != FactStep.DO_NOTHING) {
             handleAddFactSteps(userId, text, session);
             return;
         }
 
-        // 5. Рестарт
         if (text.equalsIgnoreCase("/restart") || text.equalsIgnoreCase("\\restart")) {
             if (session.isGameStarted()) {
                 platform.sendMessage(userId, "Игра перезапущена!");
@@ -113,7 +109,6 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // 6. Статистика
         if (text.equalsIgnoreCase("/stats") || text.equalsIgnoreCase("\\stats")) {
             if (session.isGameStarted()) {
                 printFinalStatistics(userId, session);
@@ -123,7 +118,6 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // 7. Смена категории
         if (isCategoryCommand(text)) {
             session.resetGame();
             platform.sendMessage(userId, "Выбери новую категорию:");
@@ -131,26 +125,25 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // 8. Ожидание выбора сложности
+        // Ожидание выбора сложности
         if (session.isAwaitingDifficultyChoice()) {
             handleDifficultyChoice(userId, text, session);
             return;
         }
 
-        // 9. Ожидание выбора категории
+        // Ожидание выбора категории
         if (session.isAwaitingCategoryChoice()) {
             handleCategoryChoice(userId, text, session);
             return;
         }
 
-        // 10. Игра не начата
         if (!session.isGameStarted()) {
             platform.sendMessage(userId, "Привет! Выбери категорию:");
             selectCategory(userId, session);
             return;
         }
 
-        // 11. Ответ на вопрос
+        // Ответ на вопрос
         handleAnswer(userId, text, session);
     }
 
