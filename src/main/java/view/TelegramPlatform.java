@@ -97,13 +97,7 @@ public class TelegramPlatform extends TelegramLongPollingBot implements BotPlatf
         for (Answer ans : question.answers()) {
             InlineKeyboardButton btn = new InlineKeyboardButton();
 
-            String emoji = switch (ans.emoji()) {
-                case OK -> "✅ ";
-                case CROSS -> "❌ ";
-                case GIVEUP -> "🏳️ ";
-            };
-
-            btn.setText(emoji + ans.answer());
+            btn.setText(ans.emoji().getEmoji() + " " + ans.answer());
             btn.setCallbackData("answer_" + ans.answer().toLowerCase());
 
             row.add(btn);
