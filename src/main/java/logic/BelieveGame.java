@@ -34,6 +34,8 @@ public class BelieveGame implements Bot {
         session.setWrongStreak(session.getWrongStreak() + 1);
         session.resetTimer();
 
+        session.incrementTotalAnswers();
+
         if (session.getWrongStreak() >= 1) {
             platform.sendMessage(userId, "Вы проиграли! Игра окончена.");
             printFinalStatistics(userId, session);
@@ -243,7 +245,8 @@ public class BelieveGame implements Bot {
         }
 
         if (session.isTimeOut()) {
-            platform.sendMessage(userId, "⏰ Время вышло! Вы не успели ответить. Это ошибка.");
+            platform.sendMessage(userId, "Время вышло! Вы не успели ответить. Это ошибка.");
+            session.incrementTotalAnswers();
             session.setWrongStreak(session.getWrongStreak() + 1);
             session.resetTimer();
             if (checkGameOver(userId, session)) return;
