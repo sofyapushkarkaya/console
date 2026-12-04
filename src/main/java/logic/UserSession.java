@@ -2,6 +2,8 @@ package logic;
 
 import data.StatementData;
 import model.Statement;
+import model.Report;
+import model.ReportStep;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -29,6 +31,36 @@ public class UserSession {
     private FactStep addFactStep = FactStep.DO_NOTHING;
     private String tempFactText;
     private boolean tempIsTrue;
+
+    private ReportStep reportStep = ReportStep.DO_NOTHING;
+
+    private String reportType;
+
+    private Integer reportedStatementId;
+
+    public ReportStep getReportStep() {
+        return reportStep;
+    }
+
+    public void setReportStep(ReportStep reportStep) {
+        this.reportStep = reportStep;
+    }
+
+    public String getReportType() {
+        return reportType;
+    }
+
+    public void setReportType(String reportType) {
+        this.reportType = reportType;
+    }
+
+    public Integer getReportedStatementId() {
+        return reportedStatementId;
+    }
+
+    public void setReportedStatementId(Integer reportedStatementId) {
+        this.reportedStatementId = reportedStatementId;
+    }
 
     public UserSession(String userId) {
         this.userId = userId;
