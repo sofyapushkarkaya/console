@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class userSession {
+public class UserSession {
 
     private final String userId;
 
@@ -20,19 +20,23 @@ public class userSession {
     private int wrongStreak = 0;
     private boolean awaitingCategoryChoice = false;
 
-    //поэтапное добавление факта
-    private int addFactStep = 0; // 0 - не добавляем, 1 - категория, 2 - текст, 3 - правда/ложь, 4 - пояснение
+    private Difficulty difficulty = Difficulty.NORMAL;
+    private long questionStartTime = 0;
+    private boolean awaitingDifficultyChoice = false;
     private String tempCategory;
+
+    // Поэтапное добавление факта
+    private FactStep addFactStep = FactStep.DO_NOTHING;
     private String tempFactText;
     private boolean tempIsTrue;
 
-    public userSession(String userId) {
+    public UserSession(String userId) {
         this.userId = userId;
     }
 
-    //геттеры и сеттеры для добавления
-    public int getAddFactStep() { return addFactStep; }
-    public void setAddFactStep(int addFactStep) { this.addFactStep = addFactStep; }
+
+    public FactStep getAddFactStep() { return addFactStep; }
+    public void setAddFactStep(FactStep addFactStep) { this.addFactStep = addFactStep; }
 
     public String getTempCategory() { return tempCategory; }
     public void setTempCategory(String tempCategory) { this.tempCategory = tempCategory; }
@@ -42,6 +46,29 @@ public class userSession {
 
     public boolean isTempIsTrue() { return tempIsTrue; }
     public void setTempIsTrue(boolean tempIsTrue) { this.tempIsTrue = tempIsTrue; }
+
+    public Difficulty getDifficulty() { return difficulty; }
+    public void setDifficulty(Difficulty difficulty) { this.difficulty = difficulty; }
+
+    public boolean isAwaitingDifficultyChoice() { return awaitingDifficultyChoice; }
+    public void setAwaitingDifficultyChoice(boolean awaitingDifficultyChoice) { this.awaitingDifficultyChoice = awaitingDifficultyChoice; }
+
+
+    public void startTimer() {
+        this.questionStartTime = System.currentTimeMillis();
+    }
+
+    public boolean isTimeOut() {
+        if (difficulty != Difficulty.HARD) return false;
+        if (questionStartTime == 0) return false;
+        long elapsed = System.currentTimeMillis() - questionStartTime;
+        return elapsed > 15000;
+    }
+
+    public void resetTimer() {
+        this.questionStartTime = 0;
+    }
+
 
     public void startGame(List<Integer> availableIds) {
         this.unaskedIds = new ArrayList<>(availableIds);
@@ -54,14 +81,16 @@ public class userSession {
         this.askedIds = null;
         this.currentStatement = null;
         this.awaitingCategoryChoice = true;
-        this.addFactStep = 0; // Сбрасываем добавление факта
-        this.tempCategory = null;
+        this.addFactStep = FactStep.DO_NOTHING;
         this.tempFactText = null;
+        this.tempIsTrue = false;
+        this.difficulty = Difficulty.NORMAL;
+        this.awaitingDifficultyChoice = false;
+        this.tempCategory = null;
+        resetTimer();
     }
 
-    public boolean isGameStarted() {
-        return unaskedIds != null;
-    }
+    public boolean isGameStarted() { return unaskedIds != null; }
 
     public boolean hasStatements() {
         return unaskedIds != null && (!unaskedIds.isEmpty() || !askedIds.isEmpty());
@@ -69,33 +98,23 @@ public class userSession {
 
     public Statement getNextStatement() {
         if (unaskedIds == null) return null;
-
-        // Если вопросы закончились — начинаем новый круг
         if (unaskedIds.isEmpty()) {
             if (askedIds.isEmpty()) return null;
             unaskedIds = new ArrayList<>(askedIds);
             askedIds.clear();
-            Collections.shuffle(unaskedIds); // перемешиваем, чтобы порядок был другим
+            Collections.shuffle(unaskedIds);
         }
-
         int nextId = unaskedIds.remove(0);
         askedIds.add(nextId);
-
         currentStatement = StatementData.getStatementById(nextId);
         return currentStatement;
     }
 
-    public Statement getCurrentStatement() {
-        return currentStatement;
-    }
-
-    public void setCurrentStatement(Statement currentStatement) {
-        this.currentStatement = currentStatement;
-    }
+    public Statement getCurrentStatement() { return currentStatement; }
+    public void setCurrentStatement(Statement currentStatement) { this.currentStatement = currentStatement; }
 
     public int getCorrectAnswers() { return correctAnswers; }
     public int getTotalAnswers() { return totalAnswers; }
-
     public void incrementCorrectAnswers() { this.correctAnswers++; }
     public void incrementTotalAnswers() { this.totalAnswers++; }
 
@@ -103,17 +122,11 @@ public class userSession {
     public void setWrongStreak(int wrongStreak) { this.wrongStreak = wrongStreak; }
 
     public boolean isAwaitingCategoryChoice() { return awaitingCategoryChoice; }
-    public void setAwaitingCategoryChoice(boolean awaitingCategoryChoice) {
-        this.awaitingCategoryChoice = awaitingCategoryChoice;
-    }
+    public void setAwaitingCategoryChoice(boolean awaitingCategoryChoice) { this.awaitingCategoryChoice = awaitingCategoryChoice; }
 
     public void resetStats() {
         this.correctAnswers = 0;
         this.totalAnswers = 0;
         this.wrongStreak = 0;
     }
-    //В методе resetGame сброс полей tempCategory и tempFactText,
-    // а также addFactStep = 0
-    // Это гарантирует, что если пользователь начнет добавлять факт,
-    // а потом передумает и напишет /restart, его «черновик» не сохранится и не сломает игру.
 }
