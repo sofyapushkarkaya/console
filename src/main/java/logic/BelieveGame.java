@@ -1,3 +1,4 @@
+
 package logic;
 
 import data.StatementData;
@@ -5,6 +6,9 @@ import model.Answer;
 import model.Question;
 import model.StateEmoji;
 import model.Statement;
+import model.Report;
+import model.ReportStep;
+import service.ReportFileWriter;
 import view.BotPlatform;
 
 import java.util.List;
@@ -12,8 +16,11 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class BelieveGame implements Bot {
+
     private BotPlatform platform;
+
     private final Map<String, UserSession> sessions = new ConcurrentHashMap<>();
+    private final ReportFileWriter reportFileWriter = new ReportFileWriter();
 
     public BelieveGame(BotPlatform platform) {
         this.platform = platform;
@@ -23,17 +30,15 @@ public class BelieveGame implements Bot {
         this.platform = platform;
     }
 
-    // Для доступа из MainTelegram
     public Map<String, UserSession> getSessions() {
         return sessions;
     }
 
-    // Обработка таймаута (вызывается из MainTelegram)
     public void handleTimeout(String userId, UserSession session) {
         platform.sendMessage(userId, "Время вышло! Вы не успели ответить. Это ошибка.");
+
         session.setWrongStreak(session.getWrongStreak() + 1);
         session.resetTimer();
-
         session.incrementTotalAnswers();
 
         if (session.getWrongStreak() >= 1) {
@@ -42,6 +47,7 @@ public class BelieveGame implements Bot {
             sessions.remove(userId);
             return;
         }
+
         session.setCurrentStatement(null);
         startNewRound(userId, session);
     }
@@ -50,19 +56,29 @@ public class BelieveGame implements Bot {
     public void onMessageReceived(String userId, String text) {
         UserSession session = sessions.computeIfAbsent(userId, UserSession::new);
 
-        //0. по личному запросу тестировщика - обработка одного из ответов
         if (text.toLowerCase().contains("ты тварь")) {
-            platform.sendMessage(userId, "Ой, ну ты чего\uD83E\uDD7A\n" +
-                    "Я ведь всего лишь бот, который прикладывает все свои усилия, чтобы про меня не забыли и тебе со мной было интересно\uD83D\uDE2D Я ведь с огромной радостью выслушаю любой твой ответ, а ты почему-то со мной так поступаешь \uD83D\uDE22\n" +
-                    "Давай я постараюсь стать намного лучше, а ты в ответ не будешь меня обижать, пожааааалуйста\uD83E\uDD79\n" +
-                    "Я всё ещё тебя люблю и жду твоих ответов, солнышко❤\uFE0F\n");
+            platform.sendMessage(
+                    userId,
+                    "Ой, ну ты чего🥺\n" +
+                            "Я ведь всего лишь бот, который прикладывает все свои усилия, чтобы про меня не забыли и тебе со мной было интересно😭 Я ведь с огромной радостью выслушаю любой твой ответ, а ты почему-то со мной так поступаешь 😢\n" +
+                            "Давай я постараюсь стать намного лучше, а ты в ответ не будешь меня обижать, пожааааалуйста🥹\n" +
+                            "Я всё ещё тебя люблю и жду твоих ответов, солнышко❤️\n"
+            );
 
-            // Пытаемся восстановить контекст, в котором находился игрок
             restoreContext(userId, session);
-            return; // Выходим, чтобы не обрабатывать это как ответ на вопрос
+            return;
         }
 
-        // 1. Выход
+        if (text.equalsIgnoreCase("/cancel") || text.equalsIgnoreCase("\\cancel")) {
+            if (session.getReportStep() != ReportStep.DO_NOTHING) {
+                clearReportSession(session);
+                platform.sendMessage(userId, "Оформление жалобы отменено.");
+            } else {
+                platform.sendMessage(userId, "Сейчас нет активного оформления жалобы.");
+            }
+            return;
+        }
+
         if (isExitCommand(text)) {
             platform.sendMessage(userId, "Спасибо за игру! Пока!");
             sessions.remove(userId);
@@ -70,28 +86,53 @@ public class BelieveGame implements Bot {
         }
 
         if (isHelpCommand(text)) {
-            String helpText = "Я - бот верю\\не верю\n\n" +
-                    "ПРАВИЛА ИГРЫ:\nнужно отвечать верю или не верю\n\n" +
-                    "КОМАНДЫ:\n" +
-                    "\\start - начать\n" +
-                    "\\help - помощь\n" +
-                    "\\exit - выход\n" +
-                    "\\category - сменить категорию\n" +
-                    "\\stats - статистика\n" +
-                    "\\restart - перезапуск\n" +
-                    "\\add_fact - добавить факт";
+            String helpText =
+                    "Я - бот верю\\не верю\n\n" +
+                            "ПРАВИЛА ИГРЫ:\n" +
+                            "Нужно отвечать верю или не верю.\n\n" +
+                            "КОМАНДЫ:\n" +
+                            "/start - начать\n" +
+                            "/help - помощь\n" +
+                            "/exit - выход\n" +
+                            "/category - сменить категорию\n" +
+                            "/stats - статистика\n" +
+                            "/restart - перезапуск\n" +
+                            "/add_fact - добавить факт\n" +
+                            "/report - пожаловаться\n" +
+                            "/cancel - отменить действие";
+
             platform.sendMessage(userId, helpText);
+            return;
+        }
+
+        if (text.equalsIgnoreCase("/report") || text.equalsIgnoreCase("\\report")) {
+            clearReportSession(session);
+            session.setReportStep(ReportStep.CHOOSE_TYPE);
+            platform.sendReportMenu(userId);
             return;
         }
 
         if (text.equalsIgnoreCase("/add_fact") || text.equalsIgnoreCase("\\add_fact")) {
             session.setAddFactStep(FactStep.CATEGORY);
+
             List<String> categories = StatementData.getAllCategories();
             StringBuilder sb = new StringBuilder("Шаг 1/4. Выберите категорию (напишите номер):\n");
+
             for (int i = 0; i < categories.size(); i++) {
                 sb.append(i + 1).append(". ").append(categories.get(i)).append("\n");
             }
+
             platform.sendMessage(userId, sb.toString().trim());
+            return;
+        }
+
+        if (session.getReportStep() == ReportStep.CHOOSE_TYPE) {
+            handleReportTypeChoice(userId, text, session);
+            return;
+        }
+
+        if (session.getReportStep() == ReportStep.ENTER_DESCRIPTION) {
+            handleReportDescription(userId, text, session);
             return;
         }
 
@@ -105,6 +146,7 @@ public class BelieveGame implements Bot {
                 platform.sendMessage(userId, "Игра перезапущена!");
                 printFinalStatistics(userId, session);
             }
+
             session.resetGame();
             platform.sendMessage(userId, "Привет! Выбери категорию:");
             selectCategory(userId, session);
@@ -127,13 +169,11 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // Ожидание выбора сложности
         if (session.isAwaitingDifficultyChoice()) {
             handleDifficultyChoice(userId, text, session);
             return;
         }
 
-        // Ожидание выбора категории
         if (session.isAwaitingCategoryChoice()) {
             handleCategoryChoice(userId, text, session);
             return;
@@ -145,33 +185,123 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        // Ответ на вопрос
         handleAnswer(userId, text, session);
     }
 
     private boolean isExitCommand(String text) {
-        return text.equalsIgnoreCase("/exit") || text.equalsIgnoreCase("\\exit")
-                || text.equalsIgnoreCase("/quit") || text.equalsIgnoreCase("\\quit");
+        return text.equalsIgnoreCase("/exit")
+                || text.equalsIgnoreCase("\\exit")
+                || text.equalsIgnoreCase("/quit")
+                || text.equalsIgnoreCase("\\quit");
     }
 
     private boolean isHelpCommand(String text) {
-        return text.equalsIgnoreCase("/help") || text.equalsIgnoreCase("\\help");
+        return text.equalsIgnoreCase("/help")
+                || text.equalsIgnoreCase("\\help");
     }
 
     private boolean isCategoryCommand(String text) {
-        return text.equalsIgnoreCase("/category") || text.equalsIgnoreCase("\\category");
+        return text.equalsIgnoreCase("/category")
+                || text.equalsIgnoreCase("\\category");
+    }
+
+    private void handleReportTypeChoice(String userId, String text, UserSession session) {
+        switch (text.trim()) {
+            case "1" -> startBotReport(userId, session);
+            case "2" -> startFactReport(userId, session);
+            default -> platform.sendMessage(
+                    userId,
+                    "Введите 1 для жалобы на бота или 2 для жалобы на факт."
+            );
+        }
+    }
+
+    private void startBotReport(String userId, UserSession session) {
+        session.setReportType("BOT");
+        session.setReportedStatementId(null);
+        session.setReportStep(ReportStep.ENTER_DESCRIPTION);
+        platform.sendMessage(userId, "Опишите проблему с ботом:");
+    }
+
+    private void startFactReport(String userId, UserSession session) {
+        Statement current = session.getCurrentStatement();
+        Integer currentId = session.getCurrentStatementId();
+
+        if (current == null || currentId == null) {
+            platform.sendMessage(
+                    userId,
+                    "Сейчас нет текущего факта. Для жалобы на факт нужно сначала начать игру и получить вопрос."
+            );
+            return;
+        }
+
+        session.setReportType("FACT");
+        session.setReportedStatementId(currentId);
+        session.setReportStep(ReportStep.ENTER_DESCRIPTION);
+        platform.sendMessage(userId, "Опишите, что не так с этим фактом:");
+    }
+
+    private void handleReportDescription(String userId, String text, UserSession session) {
+        if (text.trim().isEmpty()) {
+            platform.sendMessage(userId, "Описание жалобы не может быть пустым.");
+            return;
+        }
+
+        Report report = new Report(
+                userId,
+                session.getReportType(),
+                session.getReportedStatementId(),
+                text.trim()
+        );
+
+        try {
+            reportFileWriter.saveReport(report);
+            clearReportSession(session);
+
+            platform.sendMessage(
+                    userId,
+                    "Спасибо! Ваша жалоба принята ❤️\n\n" +
+                            "Вы можете продолжить игру или начать новую.\n" +
+                            "Напишите /restart, чтобы начать заново, или /help, чтобы посмотреть команды."
+            );
+
+            restoreContext(userId, session);
+
+        } catch (RuntimeException e) {
+            platform.sendMessage(userId, "Не удалось сохранить жалобу. Попробуйте позже.");
+            e.printStackTrace();
+        }
+    }
+
+    private void clearReportSession(UserSession session) {
+        session.setReportStep(ReportStep.DO_NOTHING);
+        session.setReportType(null);
+        session.setReportedStatementId(null);
+    }
+
+    public void onCallbackReceived(String userId, String callbackData) {
+        UserSession session = sessions.computeIfAbsent(userId, UserSession::new);
+
+        switch (callbackData) {
+            case "report_bot" -> startBotReport(userId, session);
+            case "report_fact" -> startFactReport(userId, session);
+        }
     }
 
     private void selectCategory(String userId, UserSession session) {
         List<String> categories = StatementData.getAllCategories();
+
         if (categories.size() <= 1) {
             platform.sendMessage(userId, "Пока нет ни одного факта. Попробуйте позже.");
             return;
         }
+
         StringBuilder sb = new StringBuilder();
+
         for (int i = 0; i < categories.size(); i++) {
             sb.append(i + 1).append(". ").append(categories.get(i)).append("\n");
         }
+
         platform.sendMessage(userId, sb.toString().trim());
         session.setAwaitingCategoryChoice(true);
     }
@@ -179,6 +309,7 @@ public class BelieveGame implements Bot {
     private void handleCategoryChoice(String userId, String text, UserSession session) {
         List<String> categories = StatementData.getAllCategories();
         String categoryName = "Все";
+
         int choice;
 
         try {
@@ -193,8 +324,12 @@ public class BelieveGame implements Bot {
         }
 
         List<Integer> ids = StatementData.getStatementIdsByCategory(categoryName);
+
         if (ids.isEmpty()) {
-            platform.sendMessage(userId, "В категории \"" + categoryName + "\" нет фактов. Выбери другую.");
+            platform.sendMessage(
+                    userId,
+                    "В категории \"" + categoryName + "\" нет фактов. Выбери другую."
+            );
             return;
         }
 
@@ -202,14 +337,18 @@ public class BelieveGame implements Bot {
         session.setAwaitingCategoryChoice(false);
         session.setAwaitingDifficultyChoice(true);
 
-        platform.sendMessage(userId, "Выберите уровень сложности (напишите номер):\n" +
-                "1. Легкий (нельзя проиграть)\n" +
-                "2. Средний (3 ошибки)\n" +
-                "3. Сложный (1 ошибка + 15 секунд)");
+        platform.sendMessage(
+                userId,
+                "Выберите уровень сложности (напишите номер):\n" +
+                        "1. Легкий (нельзя проиграть)\n" +
+                        "2. Средний (3 ошибки)\n" +
+                        "3. Сложный (1 ошибка + 15 секунд)"
+        );
     }
 
     private void handleDifficultyChoice(String userId, String text, UserSession session) {
         int choice;
+
         try {
             choice = Integer.parseInt(text.trim());
         } catch (NumberFormatException e) {
@@ -218,19 +357,23 @@ public class BelieveGame implements Bot {
         }
 
         Difficulty diff = Difficulty.fromNumber(choice);
+
         if (choice < 1 || choice > 3) {
             platform.sendMessage(userId, "Вы ввели что-то странное. По умолчанию выбран средний уровень.");
         }
+
         session.setDifficulty(diff);
         session.setAwaitingDifficultyChoice(false);
 
         List<Integer> ids = StatementData.getStatementIdsByCategory(session.getTempCategory());
+
         session.startGame(ids);
         session.resetStats();
         session.resetTimer();
 
         platform.sendMessage(userId, "Сложность: " + diff.getDisplayName());
         platform.sendMessage(userId, "Отлично! Категория: " + session.getTempCategory());
+
         startNewRound(userId, session);
     }
 
@@ -246,10 +389,15 @@ public class BelieveGame implements Bot {
 
         if (session.isTimeOut()) {
             platform.sendMessage(userId, "Время вышло! Вы не успели ответить. Это ошибка.");
+
             session.incrementTotalAnswers();
             session.setWrongStreak(session.getWrongStreak() + 1);
             session.resetTimer();
-            if (checkGameOver(userId, session)) return;
+
+            if (checkGameOver(userId, session)) {
+                return;
+            }
+
             session.setCurrentStatement(null);
             startNewRound(userId, session);
             return;
@@ -276,6 +424,7 @@ public class BelieveGame implements Bot {
         if (isCorrect) {
             session.incrementCorrectAnswers();
             session.setWrongStreak(0);
+
             if (current.isTrue()) {
                 platform.sendMessage(userId, "Верно! Это правда. " + current.getExplanation());
             } else {
@@ -283,13 +432,16 @@ public class BelieveGame implements Bot {
             }
         } else {
             session.setWrongStreak(session.getWrongStreak() + 1);
+
             if (current.isTrue()) {
                 platform.sendMessage(userId, "Неверно! Это правда. " + current.getExplanation());
             } else {
                 platform.sendMessage(userId, "Неверно! Это ложь. " + current.getExplanation());
             }
 
-            if (checkGameOver(userId, session)) return;
+            if (checkGameOver(userId, session)) {
+                return;
+            }
         }
 
         session.setCurrentStatement(null);
@@ -300,9 +452,13 @@ public class BelieveGame implements Bot {
         boolean isGameOver = false;
 
         if (session.getDifficulty() == Difficulty.HARD) {
-            if (session.getWrongStreak() >= 1) isGameOver = true;
+            if (session.getWrongStreak() >= 1) {
+                isGameOver = true;
+            }
         } else if (session.getDifficulty() == Difficulty.NORMAL) {
-            if (session.getWrongStreak() >= 3) isGameOver = true;
+            if (session.getWrongStreak() >= 3) {
+                isGameOver = true;
+            }
         }
 
         if (isGameOver) {
@@ -310,6 +466,7 @@ public class BelieveGame implements Bot {
             printFinalStatistics(userId, session);
             sessions.remove(userId);
         }
+
         return isGameOver;
     }
 
@@ -320,6 +477,7 @@ public class BelieveGame implements Bot {
         }
 
         Statement next = session.getNextStatement();
+
         if (next == null) {
             platform.sendMessage(userId, "Не удалось загрузить вопрос.");
             return;
@@ -331,18 +489,27 @@ public class BelieveGame implements Bot {
         Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
         Answer ansGiveup = new Answer("Сдаюсь", StateEmoji.GIVEUP);
 
-        Question question = new Question(next.getText(), List.of(ansTrue, ansFalse, ansGiveup));
+        Question question = new Question(
+                next.getText(),
+                List.of(ansTrue, ansFalse, ansGiveup)
+        );
+
         platform.sendQuestionWithButtons(userId, question);
         session.startTimer();
     }
 
     private void printFinalStatistics(String userId, UserSession session) {
         platform.sendMessage(userId, "----------СТАТИСТИКА:");
-        platform.sendMessage(userId, "У вас " + session.getCorrectAnswers() + " из "
-                + session.getTotalAnswers() + " правильных ответов.");
+        platform.sendMessage(
+                userId,
+                "У вас " + session.getCorrectAnswers() + " из " + session.getTotalAnswers() + " правильных ответов."
+        );
+
         if (session.getTotalAnswers() > 0) {
-            int percent = (int) Math.round((double) session.getCorrectAnswers()
-                    / session.getTotalAnswers() * 100);
+            int percent = (int) Math.round(
+                    (double) session.getCorrectAnswers() / session.getTotalAnswers() * 100
+            );
+
             platform.sendMessage(userId, "Точность: " + percent + "%");
         }
     }
@@ -353,16 +520,19 @@ public class BelieveGame implements Bot {
         if (step == FactStep.CATEGORY) {
             List<String> categories = StatementData.getAllCategories();
             int choice;
+
             try {
                 choice = Integer.parseInt(text.trim());
             } catch (NumberFormatException e) {
                 platform.sendMessage(userId, "Введите номер категории:");
                 return;
             }
+
             if (choice < 1 || choice > categories.size()) {
                 platform.sendMessage(userId, "Неверный номер.");
                 return;
             }
+
             session.setTempCategory(categories.get(choice - 1));
             session.setAddFactStep(FactStep.TEXT);
             platform.sendMessage(userId, "Шаг 2/4. Введите текст факта:");
@@ -371,11 +541,13 @@ public class BelieveGame implements Bot {
                 platform.sendMessage(userId, "Текст не может быть пустым.");
                 return;
             }
+
             session.setTempFactText(text.trim());
             session.setAddFactStep(FactStep.TRUTH);
             platform.sendMessage(userId, "Шаг 3/4. Это правда или ложь?");
         } else if (step == FactStep.TRUTH) {
             String input = text.trim().toLowerCase();
+
             if (input.equals("правда") || input.equals("true")) {
                 session.setTempIsTrue(true);
             } else if (input.equals("ложь") || input.equals("false")) {
@@ -384,6 +556,7 @@ public class BelieveGame implements Bot {
                 platform.sendMessage(userId, "Напишите 'правда' или 'ложь':");
                 return;
             }
+
             session.setAddFactStep(FactStep.EXPLANATION);
             platform.sendMessage(userId, "Шаг 4/4. Введите пояснение:");
         } else if (step == FactStep.EXPLANATION) {
@@ -391,65 +564,84 @@ public class BelieveGame implements Bot {
                 platform.sendMessage(userId, "Пояснение не может быть пустым.");
                 return;
             }
+
             Statement newStatement = new Statement(
-                    session.getTempFactText(), session.isTempIsTrue(), text.trim(), session.getTempCategory()
+                    session.getTempFactText(),
+                    session.isTempIsTrue(),
+                    text.trim(),
+                    session.getTempCategory()
             );
+
             StatementData.addNewStatement(newStatement);
+
             session.setAddFactStep(FactStep.DO_NOTHING);
             session.setTempFactText(null);
             session.setTempCategory(null);
-            platform.sendMessage(userId, "Факт успешно добавлен в категорию '" + newStatement.getCategory() + "'!");
+
+            platform.sendMessage(
+                    userId,
+                    "Факт успешно добавлен в категорию '" + newStatement.getCategory() + "'!"
+            );
         }
     }
+
     private void restoreContext(String userId, UserSession session) {
-        // 1. Если пользователь сейчас добавляет факт — напоминаем шаг
+        if (session.getReportStep() == ReportStep.CHOOSE_TYPE) {
+            platform.sendReportMenu(userId);
+            return;
+        }
+
+        if (session.getReportStep() == ReportStep.ENTER_DESCRIPTION) {
+            platform.sendMessage(
+                    userId,
+                    "Вы оформляете жалобу. Введите её описание или /cancel для отмены."
+            );
+            return;
+        }
+
         if (session.getAddFactStep() != FactStep.DO_NOTHING) {
             switch (session.getAddFactStep()) {
-                case CATEGORY:
-                    selectCategory(userId, session); // Переиспользуем метод показа категорий
-                    break;
-                case TEXT:
-                    platform.sendMessage(userId, "Шаг 2/4. Введите текст факта:");
-                    break;
-                case TRUTH:
-                    platform.sendMessage(userId, "Шаг 3/4. Это правда или ложь?");
-                    break;
-                case EXPLANATION:
-                    platform.sendMessage(userId, "Шаг 4/4. Введите пояснение:");
-                    break;
+                case CATEGORY -> selectCategory(userId, session);
+                case TEXT -> platform.sendMessage(userId, "Шаг 2/4. Введите текст факта:");
+                case TRUTH -> platform.sendMessage(userId, "Шаг 3/4. Это правда или ложь?");
+                case EXPLANATION -> platform.sendMessage(userId, "Шаг 4/4. Введите пояснение:");
             }
             return;
         }
 
-        // 2. Если игрок выбирает сложность
         if (session.isAwaitingDifficultyChoice()) {
-            platform.sendMessage(userId, "Выберите уровень сложности (напишите номер):\n" +
-                    "1. Легкий (нельзя проиграть)\n" +
-                    "2. Средний (3 ошибки)\n" +
-                    "3. Сложный (1 ошибка + 15 секунд)");
+            platform.sendMessage(
+                    userId,
+                    "Выберите уровень сложности (напишите номер):\n" +
+                            "1. Легкий (нельзя проиграть)\n" +
+                            "2. Средний (3 ошибки)\n" +
+                            "3. Сложный (1 ошибка + 15 секунд)"
+            );
             return;
         }
 
-        // 3. Если игрок выбирает категорию
         if (session.isAwaitingCategoryChoice()) {
-            selectCategory(userId, session); // Показываем список категорий заново
+            selectCategory(userId, session);
             return;
         }
 
-        // 4. Если игра уже идет и есть текущий вопрос — отправляем его заново
         if (session.isGameStarted() && session.getCurrentStatement() != null) {
             Statement next = session.getCurrentStatement();
+
             Answer ansTrue = new Answer("Верю", StateEmoji.OK);
             Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
             Answer ansGiveup = new Answer("Сдаюсь", StateEmoji.GIVEUP);
-            Question question = new Question(next.getText(), List.of(ansTrue, ansFalse, ansGiveup));
+
+            Question question = new Question(
+                    next.getText(),
+                    List.of(ansTrue, ansFalse, ansGiveup)
+            );
 
             platform.sendQuestionWithButtons(userId, question);
-            session.startTimer(); // Перезапускаем таймер для этого вопроса (если сложный уровень)
+            session.startTimer();
             return;
         }
 
-        // 5. Если игра вообще не начата
         platform.sendMessage(userId, "Привет! Выбери категорию:");
         selectCategory(userId, session);
     }

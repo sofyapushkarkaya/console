@@ -50,19 +50,62 @@ public class TelegramPlatform extends TelegramLongPollingBot implements BotPlatf
             game.onMessageReceived(userId, text);
         }
         else if (update.hasCallbackQuery()) {
-            String userId = update.getCallbackQuery().getMessage().getChatId().toString();
-            String callbackData = update.getCallbackQuery().getData();
-            String answer = callbackData.replace("answer_", "");
+            String userId = update.getCallbackQuery()
+                    .getMessage()
+                    .getChatId()
+                    .toString();
 
-            //нажатие на кнопку
-            System.out.println("👆 [Кнопка] User " + userId + ": " + answer);
+            String callbackData = update.getCallbackQuery().getData();
+
+            System.out.println(
+                    "👆 [Кнопка] User " + userId + ": " + callbackData
+            );
 
             try {
-                execute(new AnswerCallbackQuery(update.getCallbackQuery().getId()));
+                execute(new AnswerCallbackQuery(
+                        update.getCallbackQuery().getId()
+                ));
             } catch (TelegramApiException e) {
                 e.printStackTrace();
             }
-            game.onMessageReceived(userId, answer);
+
+            if (callbackData.startsWith("answer_")) {
+                String answer = callbackData.replace("answer_", "");
+                game.onMessageReceived(userId, answer);
+            } else {
+                game.onCallbackReceived(userId, callbackData);
+            }
+        }
+    }
+
+    public void sendReportMenu(String userId) {
+
+        SendMessage message = new SendMessage();
+
+        message.setChatId(userId);
+        message.setText("На что вы хотите пожаловаться?");
+
+        InlineKeyboardMarkup keyboard = new InlineKeyboardMarkup();
+
+        InlineKeyboardButton botButton = new InlineKeyboardButton();
+        botButton.setText("🤖 Пожаловаться на бота");
+        botButton.setCallbackData("report_bot");
+
+        InlineKeyboardButton factButton = new InlineKeyboardButton();
+        factButton.setText("📚 Пожаловаться на факт");
+        factButton.setCallbackData("report_fact");
+
+        keyboard.setKeyboard(List.of(
+                List.of(botButton),
+                List.of(factButton)
+        ));
+
+        message.setReplyMarkup(keyboard);
+
+        try {
+            execute(message);
+        } catch (TelegramApiException e) {
+            e.printStackTrace();
         }
     }
 

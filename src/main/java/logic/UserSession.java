@@ -38,6 +38,11 @@ public class UserSession {
 
     private Integer reportedStatementId;
 
+    private Integer currentStatementId;
+    public Integer getCurrentStatementId() {
+        return currentStatementId;
+    }
+
     public ReportStep getReportStep() {
         return reportStep;
     }
@@ -138,6 +143,9 @@ public class UserSession {
         }
         int nextId = unaskedIds.remove(0);
         askedIds.add(nextId);
+
+        currentStatementId = nextId;
+
         currentStatement = StatementData.getStatementById(nextId);
         return currentStatement;
     }
