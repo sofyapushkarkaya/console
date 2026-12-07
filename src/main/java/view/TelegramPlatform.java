@@ -10,6 +10,8 @@ import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
+import org.telegram.telegrambots.meta.api.methods.send.SendPhoto;
+import org.telegram.telegrambots.meta.api.objects.InputFile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -119,6 +121,21 @@ public class TelegramPlatform extends TelegramLongPollingBot implements BotPlatf
         message.setText(text);
         try {
             execute(message);
+        } catch (TelegramApiException e) {
+            e.printStackTrace();
+        }
+    }
+
+    @Override
+    public void sendPhoto(String userId, String photoUrl, String caption) {
+        SendPhoto photo = new SendPhoto();
+
+        photo.setChatId(userId);
+        photo.setPhoto(new InputFile(photoUrl));
+        photo.setCaption(caption);
+
+        try {
+            execute(photo);
         } catch (TelegramApiException e) {
             e.printStackTrace();
         }

@@ -10,6 +10,9 @@ import model.Report;
 import model.ReportStep;
 import service.ReportFileWriter;
 import view.BotPlatform;
+import model.CatMood;
+import service.CatMoodSelector;
+import service.CatImageProvider;
 
 import java.util.List;
 import java.util.Map;
@@ -21,6 +24,9 @@ public class BelieveGame implements Bot {
 
     private final Map<String, UserSession> sessions = new ConcurrentHashMap<>();
     private final ReportFileWriter reportFileWriter = new ReportFileWriter();
+
+    private final CatMoodSelector catMoodSelector = new CatMoodSelector();
+    private final CatImageProvider catImageProvider = new CatImageProvider();
 
     public BelieveGame(BotPlatform platform) {
         this.platform = platform;
@@ -44,6 +50,7 @@ public class BelieveGame implements Bot {
         if (session.getWrongStreak() >= 1) {
             platform.sendMessage(userId, "Вы проиграли! Игра окончена.");
             printFinalStatistics(userId, session);
+            sendFinalCat(userId, session);
             sessions.remove(userId);
             return;
         }
@@ -186,6 +193,19 @@ public class BelieveGame implements Bot {
         }
 
         handleAnswer(userId, text, session);
+    }
+    private void sendFinalCat(String userId, UserSession session) {
+        double accuracy = 0;
+
+        if (session.getTotalAnswers() > 0) {
+            accuracy = (double) session.getCorrectAnswers()
+                    / session.getTotalAnswers() * 100;
+        }
+
+        CatMood mood = catMoodSelector.getMood(accuracy);
+        String imageUrl = catImageProvider.getImage(mood);
+
+        platform.sendPhoto(userId, imageUrl, "Твой котик за результат игры 🐱");
     }
 
     private boolean isExitCommand(String text) {
@@ -406,6 +426,7 @@ public class BelieveGame implements Bot {
         if (answer.equals("сдаюсь")) {
             platform.sendMessage(userId, "Вы сдались! Игра окончена.");
             printFinalStatistics(userId, session);
+            sendFinalCat(userId, session);
             sessions.remove(userId);
             return;
         }
@@ -464,6 +485,7 @@ public class BelieveGame implements Bot {
         if (isGameOver) {
             platform.sendMessage(userId, "Вы проиграли! Игра окончена.");
             printFinalStatistics(userId, session);
+            sendFinalCat(userId, session);
             sessions.remove(userId);
         }
 
