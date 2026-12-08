@@ -83,6 +83,7 @@ public class BelieveGame implements Bot {
             if (session.getReportStep() != ReportStep.DO_NOTHING) {
                 clearReportSession(session);
                 platform.sendMessage(userId, "Оформление жалобы отменено.");
+                restoreContext(userId, session);
             } else {
                 platform.sendMessage(userId, "Сейчас нет активного оформления жалобы.");
             }
