@@ -20,10 +20,13 @@ public class CatService {
     private final String apiKey = System.getenv("CAT_API_KEY");
 
 
-    public String getRandomCat() throws IOException, InterruptedException {
+    public String getCatById(String imageId)
+            throws IOException, InterruptedException {
+
+        String url = "https://api.thecatapi.com/v1/images/" + imageId;
 
         HttpRequest.Builder builder = HttpRequest.newBuilder()
-                .uri(URI.create(API_URL))
+                .uri(URI.create(url))
                 .timeout(Duration.ofSeconds(15))
                 .GET();
 
@@ -39,18 +42,18 @@ public class CatService {
         );
 
         if (response.statusCode() != 200) {
-            throw new IOException("Ошибка TheCatAPI: " + response.statusCode());
+            throw new IOException(
+                    "Ошибка TheCatAPI: " + response.statusCode()
+            );
         }
 
         JsonNode json = new com.fasterxml.jackson.databind.ObjectMapper()
                 .readTree(response.body());
 
-        if (!json.isArray() || json.isEmpty()
-                || !json.get(0).hasNonNull("url")) {
+        if (!json.hasNonNull("url")) {
             throw new IOException("API не вернул ссылку на изображение");
         }
 
-        return json.get(0).get("url").asText();
+        return json.get("url").asText();
     }
-
 }

@@ -13,6 +13,8 @@ import view.BotPlatform;
 import model.CatMood;
 import service.CatMoodSelector;
 import service.CatImageProvider;
+import service.CatService;
+import java.io.IOException;
 
 import java.util.List;
 import java.util.Map;
@@ -27,6 +29,7 @@ public class BelieveGame implements Bot {
 
     private final CatMoodSelector catMoodSelector = new CatMoodSelector();
     private final CatImageProvider catImageProvider = new CatImageProvider();
+    private final CatService catService = new CatService();
 
     public BelieveGame(BotPlatform platform) {
         this.platform = platform;
@@ -203,9 +206,26 @@ public class BelieveGame implements Bot {
         }
 
         CatMood mood = catMoodSelector.getMood(accuracy);
-        String imageUrl = catImageProvider.getImage(mood);
 
-        platform.sendPhoto(userId, imageUrl, "Твой котик за результат игры 🐱");
+        String imageId = catImageProvider.getImageId(mood);
+
+        try {
+            String imageUrl = catService.getCatById(imageId);
+
+            platform.sendPhoto(
+                    userId,
+                    imageUrl,
+                    "Твой котик за результат игры 🐱"
+            );
+
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            e.printStackTrace();
+
+        } catch (IOException e) {
+            e.printStackTrace();
+            platform.sendMessage(userId, "Не удалось получить котика 😿");
+        }
     }
 
     private boolean isExitCommand(String text) {
