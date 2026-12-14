@@ -29,4 +29,16 @@ public class LocalChatPlatform implements BotPlatform {
         }
         System.out.println("]");
     }
+    @Override
+    public void sendReportMenu(String userId) {
+        sendMessage(userId,
+                "На что хотите пожаловаться?\n" +
+                        "1. Пожаловаться на бота\n" +
+                        "2. Пожаловаться на факт");
+    }
+
+    @Override
+    public void sendPhoto(String userId, String photoUrl, String caption) {
+        System.out.println("[Котик для " + userId + "] " + photoUrl);
+    }
 }
