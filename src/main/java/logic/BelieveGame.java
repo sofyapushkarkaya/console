@@ -15,7 +15,6 @@ import service.CatMoodSelector;
 import service.CatImageProvider;
 import service.CatService;
 import java.io.IOException;
-import java.net.URI;
 
 import java.util.List;
 import java.util.Map;
@@ -199,7 +198,6 @@ public class BelieveGame implements Bot {
 
         handleAnswer(userId, text, session);
     }
-
     private void sendFinalCat(String userId, UserSession session) {
         double accuracy = 0;
 
@@ -209,14 +207,15 @@ public class BelieveGame implements Bot {
         }
 
         CatMood mood = catMoodSelector.getMood(accuracy);
+
         String imageId = catImageProvider.getImageId(mood);
 
         try {
-            URI imageUri = catService.getCatById(imageId);
+            String imageUrl = catService.getCatById(imageId);
 
             platform.sendPhoto(
                     userId,
-                    imageUri.toString(),
+                    imageUrl,
                     "Твой котик за результат игры 🐱"
             );
 
@@ -229,7 +228,6 @@ public class BelieveGame implements Bot {
             platform.sendMessage(userId, "Не удалось получить котика 😿");
         }
     }
-
 
     private boolean isExitCommand(String text) {
         return text.equalsIgnoreCase("/exit")
