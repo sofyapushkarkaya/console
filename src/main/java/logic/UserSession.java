@@ -93,28 +93,19 @@ public class UserSession {
     public void setDifficulty(Difficulty difficulty) { this.difficulty = difficulty; }
 
     public boolean isAwaitingDifficultyChoice() { return awaitingDifficultyChoice; }
-    public void setAwaitingDifficultyChoice(boolean awaitingDifficultyChoice) { this.awaitingDifficultyChoice = awaitingDifficultyChoice; }
-
-    public LocalDate getLastDailyFactDate() {
-        return lastDailyFactDate;
+    public void setAwaitingDifficultyChoice(boolean awaitingDifficultyChoice) {
+        this.awaitingDifficultyChoice = awaitingDifficultyChoice;
     }
 
+    public LocalDate getLastDailyFactDate() { return lastDailyFactDate; }
     public void setLastDailyFactDate(LocalDate lastDailyFactDate) {
         this.lastDailyFactDate = lastDailyFactDate;
     }
 
-    public int getDailyStreak() {
-        return dailyStreak;
-    }
+    public int getDailyStreak() { return dailyStreak; }
+    public void setDailyStreak(int dailyStreak) { this.dailyStreak = dailyStreak; }
 
-    public void setDailyStreak(int dailyStreak) {
-        this.dailyStreak = dailyStreak;
-    }
-
-    public boolean isAnsweringDailyFact() {
-        return answeringDailyFact;
-    }
-
+    public boolean isAnsweringDailyFact() { return answeringDailyFact; }
     public void setAnsweringDailyFact(boolean answeringDailyFact) {
         this.answeringDailyFact = answeringDailyFact;
     }
@@ -165,7 +156,7 @@ public class UserSession {
         this.difficulty = Difficulty.NORMAL;
         this.awaitingDifficultyChoice = false;
         this.tempCategory = null;
-        this.answeringDailyFact = false; // сбрасываем режим факта дня
+        this.answeringDailyFact = false;
         resetTimer();
     }
 
@@ -189,13 +180,14 @@ public class UserSession {
         askedIds.add(nextId);
 
         currentStatementId = nextId;
-
         currentStatement = StatementData.getStatementById(nextId);
         return currentStatement;
     }
 
     public Statement getCurrentStatement() { return currentStatement; }
-    public void setCurrentStatement(Statement currentStatement) { this.currentStatement = currentStatement; }
+    public void setCurrentStatement(Statement currentStatement) {
+        this.currentStatement = currentStatement;
+    }
 
     public int getCorrectAnswers() { return correctAnswers; }
     public int getTotalAnswers() { return totalAnswers; }
@@ -206,7 +198,9 @@ public class UserSession {
     public void setWrongStreak(int wrongStreak) { this.wrongStreak = wrongStreak; }
 
     public boolean isAwaitingCategoryChoice() { return awaitingCategoryChoice; }
-    public void setAwaitingCategoryChoice(boolean awaitingCategoryChoice) { this.awaitingCategoryChoice = awaitingCategoryChoice; }
+    public void setAwaitingCategoryChoice(boolean awaitingCategoryChoice) {
+        this.awaitingCategoryChoice = awaitingCategoryChoice;
+    }
 
     public void resetStats() {
         this.correctAnswers = 0;
