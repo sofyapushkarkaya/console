@@ -15,6 +15,7 @@ import service.CatMoodSelector;
 import service.CatImageProvider;
 import service.CatService;
 import java.io.IOException;
+import java.net.URL;
 
 import java.util.List;
 import java.util.Map;
@@ -211,11 +212,11 @@ public class BelieveGame implements Bot {
         String imageId = catImageProvider.getImageId(mood);
 
         try {
-            String imageUrl = catService.getCatById(imageId);
+            URL imageUrl = catService.getCatById(imageId);
 
             platform.sendPhoto(
                     userId,
-                    imageUrl,
+                    imageUrl.toString(),
                     "Твой котик за результат игры 🐱"
             );
 
