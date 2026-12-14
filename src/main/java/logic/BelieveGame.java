@@ -145,6 +145,10 @@ public class BelieveGame implements Bot {
             }
 
             Statement dailyStatement = StatementData.getStatementById(dailyId);
+            session.setAwaitingCategoryChoice(false);
+            session.setAwaitingDifficultyChoice(false);
+            session.setAddFactStep(FactStep.DO_NOTHING);
+            session.setReportStep(ReportStep.DO_NOTHING);
             session.setCurrentStatement(dailyStatement);
             session.setAnsweringDailyFact(true);
 
@@ -238,6 +242,7 @@ public class BelieveGame implements Bot {
 
         handleAnswer(userId, text, session);
     }
+
     private void sendFinalCat(String userId, UserSession session) {
         double accuracy = 0;
 
