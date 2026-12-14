@@ -1,4 +1,3 @@
-
 package logic;
 
 import data.StatementData;
@@ -9,14 +8,16 @@ import model.Statement;
 import model.Report;
 import model.ReportStep;
 import service.ReportFileWriter;
+import service.DailyFactManager;
 import view.BotPlatform;
 import model.CatMood;
 import service.CatMoodSelector;
 import service.CatImageProvider;
 import service.CatService;
+
 import java.io.IOException;
 import java.net.URL;
-
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -31,6 +32,7 @@ public class BelieveGame implements Bot {
     private final CatMoodSelector catMoodSelector = new CatMoodSelector();
     private final CatImageProvider catImageProvider = new CatImageProvider();
     private final CatService catService = new CatService();
+    private final DailyFactManager dailyFactManager = new DailyFactManager();
 
     public BelieveGame(BotPlatform platform) {
         this.platform = platform;
@@ -104,6 +106,7 @@ public class BelieveGame implements Bot {
                             "Нужно отвечать верю или не верю.\n\n" +
                             "КОМАНДЫ:\n" +
                             "/start - начать\n" +
+                            "/daily - факт дня\n" +
                             "/help - помощь\n" +
                             "/exit - выход\n" +
                             "/category - сменить категорию\n" +
@@ -114,6 +117,34 @@ public class BelieveGame implements Bot {
                             "/cancel - отменить действие";
 
             platform.sendMessage(userId, helpText);
+            return;
+        }
+
+        if (text.equalsIgnoreCase("/daily") || text.equalsIgnoreCase("\\daily")) {
+            LocalDate today = dailyFactManager.getCurrentDailyDate();
+
+            if (session.isDailyFactDoneToday(today)) {
+                platform.sendMessage(userId,
+                        "Вы уже отвечали на факт дня сегодня! Возвращайтесь завтра после 12:00.\n" +
+                                "Ваша серия: " + session.getDailyStreak() + " дней подряд.");
+                return;
+            }
+
+            Integer dailyId = dailyFactManager.getDailyFactId(today);
+            if (dailyId == null) {
+                platform.sendMessage(userId, "Нет фактов для факта дня.");
+                return;
+            }
+
+            Statement dailyStatement = StatementData.getStatementById(dailyId);
+            session.setCurrentStatement(dailyStatement);
+            session.setAnsweringDailyFact(true);
+
+            Answer ansTrue = new Answer("Верю", StateEmoji.OK);
+            Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
+
+            Question question = new Question("Факт дня:\n" + dailyStatement.getText(), List.of(ansTrue, ansFalse));
+            platform.sendQuestionWithButtons(userId, question);
             return;
         }
 
@@ -191,7 +222,7 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        if (!session.isGameStarted()) {
+        if (!session.isGameStarted() && !session.isAnsweringDailyFact()) {
             platform.sendMessage(userId, "Привет! Выбери категорию:");
             selectCategory(userId, session);
             return;
@@ -426,6 +457,38 @@ public class BelieveGame implements Bot {
 
         if (current == null) {
             platform.sendMessage(userId, "Ошибка: вопрос не найден. Выбери категорию заново (/category).");
+            return;
+        }
+
+        if (session.isAnsweringDailyFact()) {
+            boolean isCorrectDaily;
+
+            if (answer.equals("верю")) {
+                isCorrectDaily = current.isTrue();
+            } else if (answer.equals("не верю") || answer.equals("неверю")) {
+                isCorrectDaily = !current.isTrue();
+            } else if (answer.equals("сдаюсь")) {
+                platform.sendMessage(userId, "Вы сдались! Факт дня не засчитан.");
+                session.setAnsweringDailyFact(false);
+                session.setCurrentStatement(null);
+                return;
+            } else {
+                platform.sendMessage(userId, "Напиши 'верю' или 'не верю'.");
+                return;
+            }
+
+            LocalDate today = dailyFactManager.getCurrentDailyDate();
+            session.setAnsweringDailyFact(false);
+            session.markDailyFactDone(today);
+            session.setCurrentStatement(null);
+
+            if (isCorrectDaily) {
+                platform.sendMessage(userId, "Верно! " + current.getExplanation());
+            } else {
+                platform.sendMessage(userId, "Неверно! " + current.getExplanation());
+            }
+
+            platform.sendMessage(userId, "Ваша серия: " + session.getDailyStreak() + " дней подряд");
             return;
         }
 
@@ -666,6 +729,17 @@ public class BelieveGame implements Bot {
 
         if (session.isAwaitingCategoryChoice()) {
             selectCategory(userId, session);
+            return;
+        }
+
+        if (session.isAnsweringDailyFact() && session.getCurrentStatement() != null) {
+            Statement next = session.getCurrentStatement();
+
+            Answer ansTrue = new Answer("Верю", StateEmoji.OK);
+            Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
+
+            Question question = new Question("Факт дня:\n" + next.getText(), List.of(ansTrue, ansFalse));
+            platform.sendQuestionWithButtons(userId, question);
             return;
         }
 

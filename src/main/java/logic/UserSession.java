@@ -5,6 +5,7 @@ import model.Statement;
 import model.Report;
 import model.ReportStep;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -39,6 +40,15 @@ public class UserSession {
     private Integer reportedStatementId;
 
     private Integer currentStatementId;
+
+    private LocalDate lastDailyFactDate;
+    private int dailyStreak = 0;
+    private boolean answeringDailyFact = false;
+
+    public UserSession(String userId) {
+        this.userId = userId;
+    }
+
     public Integer getCurrentStatementId() {
         return currentStatementId;
     }
@@ -67,11 +77,6 @@ public class UserSession {
         this.reportedStatementId = reportedStatementId;
     }
 
-    public UserSession(String userId) {
-        this.userId = userId;
-    }
-
-
     public FactStep getAddFactStep() { return addFactStep; }
     public void setAddFactStep(FactStep addFactStep) { this.addFactStep = addFactStep; }
 
@@ -90,6 +95,42 @@ public class UserSession {
     public boolean isAwaitingDifficultyChoice() { return awaitingDifficultyChoice; }
     public void setAwaitingDifficultyChoice(boolean awaitingDifficultyChoice) { this.awaitingDifficultyChoice = awaitingDifficultyChoice; }
 
+    public LocalDate getLastDailyFactDate() {
+        return lastDailyFactDate;
+    }
+
+    public void setLastDailyFactDate(LocalDate lastDailyFactDate) {
+        this.lastDailyFactDate = lastDailyFactDate;
+    }
+
+    public int getDailyStreak() {
+        return dailyStreak;
+    }
+
+    public void setDailyStreak(int dailyStreak) {
+        this.dailyStreak = dailyStreak;
+    }
+
+    public boolean isAnsweringDailyFact() {
+        return answeringDailyFact;
+    }
+
+    public void setAnsweringDailyFact(boolean answeringDailyFact) {
+        this.answeringDailyFact = answeringDailyFact;
+    }
+
+    public boolean isDailyFactDoneToday(LocalDate today) {
+        return lastDailyFactDate != null && lastDailyFactDate.equals(today);
+    }
+
+    public void markDailyFactDone(LocalDate today) {
+        if (lastDailyFactDate != null && lastDailyFactDate.equals(today.minusDays(1))) {
+            dailyStreak++;
+        } else {
+            dailyStreak = 1;
+        }
+        lastDailyFactDate = today;
+    }
 
     public void startTimer() {
         this.questionStartTime = System.currentTimeMillis();
@@ -124,10 +165,13 @@ public class UserSession {
         this.difficulty = Difficulty.NORMAL;
         this.awaitingDifficultyChoice = false;
         this.tempCategory = null;
+        this.answeringDailyFact = false; // сбрасываем режим факта дня
         resetTimer();
     }
 
-    public boolean isGameStarted() { return unaskedIds != null; }
+    public boolean isGameStarted() {
+        return unaskedIds != null;
+    }
 
     public boolean hasStatements() {
         return unaskedIds != null && (!unaskedIds.isEmpty() || !askedIds.isEmpty());
