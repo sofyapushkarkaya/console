@@ -498,32 +498,51 @@ public class BelieveGame implements Bot {
         }
 
         if (session.isAnsweringDailyFact()) {
+
+            if (answer.equals("сдаюсь")) {
+                LocalDate today = dailyFactManager.getCurrentDailyDate();
+                int streak = updateDailyStats(userId, today);
+
+                platform.sendMessage(userId, "Вы сдались! Факт дня засчитан.");
+
+                String correctAnswer = current.isTrue() ? "Верю" : "Не верю";
+
+                platform.sendMessage(
+                        userId,
+                        "Правильный ответ: " + correctAnswer + "\n" +
+                                current.getExplanation()
+                );
+
+                platform.sendMessage(
+                        userId,
+                        "Ваша серия: " + streak + " дней подряд!"
+                );
+
+                session.setAnsweringDailyFact(false);
+                session.setCurrentStatement(null);
+                session.resetGame();
+
+                platform.sendMessage(userId, "Привет! Выбери категорию:");
+                selectCategory(userId, session);
+                return;
+            }
+
             boolean isCorrectDaily;
 
             if (answer.equals("верю")) {
                 isCorrectDaily = current.isTrue();
             } else if (answer.equals("не верю") || answer.equals("неверю")) {
                 isCorrectDaily = !current.isTrue();
-            } else if (answer.equals("сдаюсь")) {
-                platform.sendMessage(userId, "Вы сдались! Факт дня не засчитан.");
-                session.setAnsweringDailyFact(false);
-                session.setCurrentStatement(null);
-                session.resetGame();
-                platform.sendMessage(userId, "Привет! Выбери категорию:");
-                selectCategory(userId, session);
-                return;
             } else {
-                platform.sendMessage(userId, "Напиши 'верю' или 'не верю'.");
-                restoreContext(userId, session);
+                platform.sendMessage(userId, "Я не понял. Нажми «Верю», «Не верю» или «Сдаюсь».");
                 return;
             }
 
             LocalDate today = dailyFactManager.getCurrentDailyDate();
+            int streak = updateDailyStats(userId, today);
 
             session.setAnsweringDailyFact(false);
             session.setCurrentStatement(null);
-
-            int streak = updateDailyStats(userId, today);
 
             if (isCorrectDaily) {
                 platform.sendMessage(userId, "Верно! " + current.getExplanation());
@@ -537,6 +556,7 @@ public class BelieveGame implements Bot {
             );
 
             session.resetGame();
+
             platform.sendMessage(userId, "Выбери категорию:");
             selectCategory(userId, session);
 
