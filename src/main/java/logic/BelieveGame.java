@@ -1,4 +1,3 @@
-
 package logic;
 
 import data.StatementData;
@@ -9,13 +8,17 @@ import model.Statement;
 import model.Report;
 import model.ReportStep;
 import service.ReportFileWriter;
+import service.DailyFactManager;
+import service.DailyStatsStorage;
 import view.BotPlatform;
 import model.CatMood;
 import service.CatMoodSelector;
 import service.CatImageProvider;
 import service.CatService;
-import java.io.IOException;
 
+import java.io.IOException;
+import java.net.URL;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,9 +33,14 @@ public class BelieveGame implements Bot {
     private final CatMoodSelector catMoodSelector = new CatMoodSelector();
     private final CatImageProvider catImageProvider = new CatImageProvider();
     private final CatService catService = new CatService();
+    private final DailyFactManager dailyFactManager = new DailyFactManager();
+
+    private final DailyStatsStorage dailyStatsStorage = new DailyStatsStorage();
+    private final Map<String, DailyStatsStorage.DailyStats> dailyStats = new ConcurrentHashMap<>();
 
     public BelieveGame(BotPlatform platform) {
         this.platform = platform;
+        dailyStats.putAll(dailyStatsStorage.loadAll());
     }
 
     public void setPlatform(BotPlatform platform) {
@@ -41,6 +49,30 @@ public class BelieveGame implements Bot {
 
     public Map<String, UserSession> getSessions() {
         return sessions;
+    }
+
+    private int updateDailyStats(String userId, LocalDate today) {
+        DailyStatsStorage.DailyStats previousStats = dailyStats.get(userId);
+
+        int newStreak;
+
+        if (previousStats == null || previousStats.lastDate == null) {
+            newStreak = 1;
+        } else if (previousStats.lastDate.equals(today)) {
+            return previousStats.streak;
+        } else if (previousStats.lastDate.equals(today.minusDays(1))) {
+            newStreak = previousStats.streak + 1;
+        } else {
+            newStreak = 1;
+        }
+
+        DailyStatsStorage.DailyStats newStats =
+                new DailyStatsStorage.DailyStats(today, newStreak);
+
+        dailyStats.put(userId, newStats);
+        dailyStatsStorage.saveAll(dailyStats);
+
+        return newStreak;
     }
 
     public void handleTimeout(String userId, UserSession session) {
@@ -103,6 +135,7 @@ public class BelieveGame implements Bot {
                             "Нужно отвечать верю или не верю.\n\n" +
                             "КОМАНДЫ:\n" +
                             "/start - начать\n" +
+                            "/daily - факт дня\n" +
                             "/help - помощь\n" +
                             "/exit - выход\n" +
                             "/category - сменить категорию\n" +
@@ -113,6 +146,49 @@ public class BelieveGame implements Bot {
                             "/cancel - отменить действие";
 
             platform.sendMessage(userId, helpText);
+            return;
+        }
+
+        if (text.equalsIgnoreCase("/daily") || text.equalsIgnoreCase("\\daily")) {
+            LocalDate today = dailyFactManager.getCurrentDailyDate();
+
+            // Проверяем по сохранённой статистике
+            DailyStatsStorage.DailyStats stats = dailyStats.get(userId);
+
+            if (stats != null && stats.lastDate != null && stats.lastDate.equals(today)) {
+                platform.sendMessage(userId,
+                        "Вы уже отвечали на факт дня сегодня! Возвращайтесь завтра после 12:00.\n" +
+                                "Ваша серия: " + stats.streak + " дней подряд.");
+                session.resetGame();
+                session.resetStats();
+
+                platform.sendMessage(userId, "Игра перезапущена! Выбери категорию:");
+                selectCategory(userId, session);
+
+                return;
+            }
+
+            Integer dailyId = dailyFactManager.getDailyFactId(today);
+            if (dailyId == null) {
+                platform.sendMessage(userId, "Нет фактов для факта дня.");
+                return;
+            }
+
+            Statement dailyStatement = StatementData.getStatementById(dailyId);
+            session.saveGameContext();
+            session.setAwaitingCategoryChoice(false);
+            session.setAwaitingDifficultyChoice(false);
+            session.setAddFactStep(FactStep.DO_NOTHING);
+            session.setReportStep(ReportStep.DO_NOTHING);
+            session.setCurrentStatement(dailyStatement);
+            session.setAnsweringDailyFact(true);
+            session.resetTimer();
+
+            Answer ansTrue = new Answer("Верю", StateEmoji.OK);
+            Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
+
+            Question question = new Question("Факт дня:\n" + dailyStatement.getText(), List.of(ansTrue, ansFalse));
+            platform.sendQuestionWithButtons(userId, question);
             return;
         }
 
@@ -190,7 +266,7 @@ public class BelieveGame implements Bot {
             return;
         }
 
-        if (!session.isGameStarted()) {
+        if (!session.isGameStarted() && !session.isAnsweringDailyFact()) {
             platform.sendMessage(userId, "Привет! Выбери категорию:");
             selectCategory(userId, session);
             return;
@@ -198,6 +274,7 @@ public class BelieveGame implements Bot {
 
         handleAnswer(userId, text, session);
     }
+
     private void sendFinalCat(String userId, UserSession session) {
         double accuracy = 0;
 
@@ -211,11 +288,11 @@ public class BelieveGame implements Bot {
         String imageId = catImageProvider.getImageId(mood);
 
         try {
-            String imageUrl = catService.getCatById(imageId);
+            URL imageUrl = catService.getCatById(imageId);
 
             platform.sendPhoto(
                     userId,
-                    imageUrl,
+                    imageUrl.toString(),
                     "Твой котик за результат игры 🐱"
             );
 
@@ -428,6 +505,74 @@ public class BelieveGame implements Bot {
             return;
         }
 
+        if (session.isAnsweringDailyFact()) {
+
+            if (answer.equals("сдаюсь")) {
+                LocalDate today = dailyFactManager.getCurrentDailyDate();
+                int streak = updateDailyStats(userId, today);
+
+                platform.sendMessage(userId, "Вы сдались! Факт дня засчитан.");
+
+                String correctAnswer = current.isTrue() ? "Верю" : "Не верю";
+
+                platform.sendMessage(
+                        userId,
+                        "Правильный ответ: " + correctAnswer + "\n" +
+                                current.getExplanation()
+                );
+
+                platform.sendMessage(
+                        userId,
+                        "Ваша серия: " + streak + " дней подряд!"
+                );
+
+            } else {
+                boolean isCorrectDaily;
+
+                if (answer.equals("верю")) {
+                    isCorrectDaily = current.isTrue();
+                } else if (answer.equals("не верю") || answer.equals("неверю")) {
+                    isCorrectDaily = !current.isTrue();
+                } else {
+                    platform.sendMessage(
+                            userId,
+                            "Я не понял. Нажми «Верю», «Не верю» или «Сдаюсь»."
+                    );
+                    return;
+                }
+
+                LocalDate today = dailyFactManager.getCurrentDailyDate();
+                int streak = updateDailyStats(userId, today);
+
+                if (isCorrectDaily) {
+                    platform.sendMessage(userId, "Верно! " + current.getExplanation());
+                } else {
+                    platform.sendMessage(userId, "Неверно! " + current.getExplanation());
+                }
+
+                platform.sendMessage(
+                        userId,
+                        "Ваша серия: " + streak + " дней подряд"
+                );
+            }
+
+            // Восстанавливаем обычную игру
+            if (session.restoreGameContext()) {
+                platform.sendMessage(userId, "Возвращаемся к вашей обычной игре!");
+
+                showCurrentQuestion(userId, session);
+
+            } else {
+                session.setAnsweringDailyFact(false);
+                session.resetGame();
+
+                platform.sendMessage(userId, "Привет! Выбери категорию:");
+                selectCategory(userId, session);
+            }
+
+            return;
+        }
+
         if (session.isTimeOut()) {
             platform.sendMessage(userId, "Время вышло! Вы не успели ответить. Это ошибка.");
 
@@ -534,6 +679,26 @@ public class BelieveGame implements Bot {
 
         Question question = new Question(
                 next.getText(),
+                List.of(ansTrue, ansFalse, ansGiveup)
+        );
+
+        platform.sendQuestionWithButtons(userId, question);
+        session.startTimer();
+    }
+    private void showCurrentQuestion(String userId, UserSession session) {
+        Statement current = session.getCurrentStatement();
+
+        if (current == null) {
+            platform.sendMessage(userId, "Не удалось восстановить вопрос.");
+            return;
+        }
+
+        Answer ansTrue = new Answer("Верю", StateEmoji.OK);
+        Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
+        Answer ansGiveup = new Answer("Сдаюсь", StateEmoji.GIVEUP);
+
+        Question question = new Question(
+                current.getText(),
                 List.of(ansTrue, ansFalse, ansGiveup)
         );
 
@@ -665,6 +830,17 @@ public class BelieveGame implements Bot {
 
         if (session.isAwaitingCategoryChoice()) {
             selectCategory(userId, session);
+            return;
+        }
+
+        if (session.isAnsweringDailyFact() && session.getCurrentStatement() != null) {
+            Statement next = session.getCurrentStatement();
+
+            Answer ansTrue = new Answer("Верю", StateEmoji.OK);
+            Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
+
+            Question question = new Question("Факт дня:\n" + next.getText(), List.of(ansTrue, ansFalse));
+            platform.sendQuestionWithButtons(userId, question);
             return;
         }
 

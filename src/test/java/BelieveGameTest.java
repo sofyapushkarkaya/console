@@ -5,15 +5,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import view.BotPlatform;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class FakeBotPlatform implements BotPlatform {
 
-    public List<String> messages = new ArrayList<>();
-    public List<Question> questions = new ArrayList<>();
+    public List<String> messages = new CopyOnWriteArrayList<>();
+    public List<Question> questions = new CopyOnWriteArrayList<>();
 
     @Override
     public void sendMessage(String userId, String text) {
@@ -35,6 +35,7 @@ class FakeBotPlatform implements BotPlatform {
     public void sendPhoto(String userId, String photoUrl, String caption) {
         messages.add(userId + ": " + caption + " " + photoUrl);
     }
+
     public boolean hasMessageContaining(String text) {
         return messages.stream().anyMatch(m -> m.contains(text));
     }
@@ -51,6 +52,7 @@ public class BelieveGameTest {
         game = new BelieveGame(fakePlatform);
     }
 
+    // Добавление нового факта
     @Test
     public void testAddFact() {
         game.onMessageReceived("User1", "/add_fact");
@@ -66,77 +68,90 @@ public class BelieveGameTest {
         );
     }
 
+    // Проверка команды помощи
     @Test
     public void testHelpCommand() {
         game.onMessageReceived("User1", "/help");
 
         assertTrue(
-                fakePlatform.hasMessageContaining("ПРАВИЛА ИГРЫ")
+                fakePlatform.hasMessageContaining("ПРАВИЛА ИГРЫ"),
+                "Бот должен показать правила игры"
         );
     }
 
+    // Перезапуск игры
     @Test
     public void testRestartCommand() {
         game.onMessageReceived("User1", "привет");
-        game.onMessageReceived("User1", "1");
+        game.onMessageReceived("User1", "1"); // Выбор категории
+        game.onMessageReceived("User1", "2"); // Выбор сложности
 
-        if (!fakePlatform.questions.isEmpty()) {
-            game.onMessageReceived("User1", "верю");
-        }
+        assertFalse(
+                fakePlatform.questions.isEmpty(),
+                "Перед перезапуском должен появиться вопрос"
+        );
 
+        game.onMessageReceived("User1", "верю");
         game.onMessageReceived("User1", "/restart");
 
         assertTrue(
                 fakePlatform.hasMessageContaining("Игра перезапущена")
                         || fakePlatform.hasMessageContaining("Выбери новую категорию")
-                        || fakePlatform.hasMessageContaining("Выбери категорию")
+                        || fakePlatform.hasMessageContaining("Выбери категорию"),
+                "Бот должен предложить перезапустить игру"
         );
     }
 
+    // Проверка статистики
     @Test
     public void testStatsCommand() {
         game.onMessageReceived("User1", "привет");
-        game.onMessageReceived("User1", "1");
+        game.onMessageReceived("User1", "1"); // Выбор категории
+        game.onMessageReceived("User1", "2"); // Выбор сложности
 
-        if (!fakePlatform.questions.isEmpty()) {
-            game.onMessageReceived("User1", "верю");
-        }
+        assertFalse(
+                fakePlatform.questions.isEmpty(),
+                "Игра должна начаться и отправить вопрос"
+        );
 
+        game.onMessageReceived("User1", "верю");
         game.onMessageReceived("User1", "/stats");
 
         assertTrue(
-                fakePlatform.hasMessageContaining("----------СТАТИСТИКА")
+                fakePlatform.hasMessageContaining("----------СТАТИСТИКА"),
+                "Должна выводиться статистика"
         );
     }
 
+    // Проверка отправки вопроса с кнопками
     @Test
     public void testQuestionWithButtonsIsSent() {
         game.onMessageReceived("User1", "привет");
-        game.onMessageReceived("User1", "1");
+        game.onMessageReceived("User1", "1"); // Выбор категории
+        game.onMessageReceived("User1", "2"); // Выбор сложности
 
-        if (!fakePlatform.questions.isEmpty()) {
-            Question lastQuestion = fakePlatform.questions.get(
-                    fakePlatform.questions.size() - 1
-            );
+        assertFalse(
+                fakePlatform.questions.isEmpty(),
+                "Бот должен отправить вопрос после выбора сложности"
+        );
 
-            assertNotNull(
-                    lastQuestion.question(),
-                    "У вопроса должен быть текст"
-            );
+        Question lastQuestion = fakePlatform.questions.get(
+                fakePlatform.questions.size() - 1
+        );
 
-            assertEquals(
-                    3,
-                    lastQuestion.answers().size(),
-                    "Должно быть 3 варианта ответа"
-            );
-        } else {
-            assertTrue(
-                    fakePlatform.hasMessageContaining("нет ни одного факта")
-                            || fakePlatform.hasMessageContaining("нет фактов")
-            );
-        }
+        assertNotNull(
+                lastQuestion.question(),
+                "У вопроса должен быть текст"
+        );
+
+        assertEquals(
+                3,
+                lastQuestion.answers().size(),
+                "Должно быть 3 варианта ответа"
+        );
     }
 
+    // Проверка одновременного добавления фактов
     @Test
     public void testConcurrentAddFact() throws InterruptedException {
 
@@ -163,7 +178,8 @@ public class BelieveGameTest {
         t2.join();
 
         assertTrue(
-                fakePlatform.hasMessageContaining("Факт успешно добавлен")
+                fakePlatform.hasMessageContaining("Факт успешно добавлен"),
+                "Хотя бы один факт должен быть успешно добавлен"
         );
     }
 }
