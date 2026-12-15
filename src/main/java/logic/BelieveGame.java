@@ -169,6 +169,7 @@ public class BelieveGame implements Bot {
             }
 
             Statement dailyStatement = StatementData.getStatementById(dailyId);
+            session.saveGameContext();
             session.setAwaitingCategoryChoice(false);
             session.setAwaitingDifficultyChoice(false);
             session.setAddFactStep(FactStep.DO_NOTHING);
@@ -518,47 +519,49 @@ public class BelieveGame implements Bot {
                         "Ваша серия: " + streak + " дней подряд!"
                 );
 
+            } else {
+                boolean isCorrectDaily;
+
+                if (answer.equals("верю")) {
+                    isCorrectDaily = current.isTrue();
+                } else if (answer.equals("не верю") || answer.equals("неверю")) {
+                    isCorrectDaily = !current.isTrue();
+                } else {
+                    platform.sendMessage(
+                            userId,
+                            "Я не понял. Нажми «Верю», «Не верю» или «Сдаюсь»."
+                    );
+                    return;
+                }
+
+                LocalDate today = dailyFactManager.getCurrentDailyDate();
+                int streak = updateDailyStats(userId, today);
+
+                if (isCorrectDaily) {
+                    platform.sendMessage(userId, "Верно! " + current.getExplanation());
+                } else {
+                    platform.sendMessage(userId, "Неверно! " + current.getExplanation());
+                }
+
+                platform.sendMessage(
+                        userId,
+                        "Ваша серия: " + streak + " дней подряд"
+                );
+            }
+
+            // Восстанавливаем обычную игру
+            if (session.restoreGameContext()) {
+                platform.sendMessage(userId, "Возвращаемся к вашей обычной игре!");
+
+                showCurrentQuestion(userId, session);
+
+            } else {
                 session.setAnsweringDailyFact(false);
-                session.setCurrentStatement(null);
                 session.resetGame();
 
                 platform.sendMessage(userId, "Привет! Выбери категорию:");
                 selectCategory(userId, session);
-                return;
             }
-
-            boolean isCorrectDaily;
-
-            if (answer.equals("верю")) {
-                isCorrectDaily = current.isTrue();
-            } else if (answer.equals("не верю") || answer.equals("неверю")) {
-                isCorrectDaily = !current.isTrue();
-            } else {
-                platform.sendMessage(userId, "Я не понял. Нажми «Верю», «Не верю» или «Сдаюсь».");
-                return;
-            }
-
-            LocalDate today = dailyFactManager.getCurrentDailyDate();
-            int streak = updateDailyStats(userId, today);
-
-            session.setAnsweringDailyFact(false);
-            session.setCurrentStatement(null);
-
-            if (isCorrectDaily) {
-                platform.sendMessage(userId, "Верно! " + current.getExplanation());
-            } else {
-                platform.sendMessage(userId, "Неверно! " + current.getExplanation());
-            }
-
-            platform.sendMessage(
-                    userId,
-                    "Ваша серия: " + streak + " дней подряд"
-            );
-
-            session.resetGame();
-
-            platform.sendMessage(userId, "Выбери категорию:");
-            selectCategory(userId, session);
 
             return;
         }
@@ -669,6 +672,26 @@ public class BelieveGame implements Bot {
 
         Question question = new Question(
                 next.getText(),
+                List.of(ansTrue, ansFalse, ansGiveup)
+        );
+
+        platform.sendQuestionWithButtons(userId, question);
+        session.startTimer();
+    }
+    private void showCurrentQuestion(String userId, UserSession session) {
+        Statement current = session.getCurrentStatement();
+
+        if (current == null) {
+            platform.sendMessage(userId, "Не удалось восстановить вопрос.");
+            return;
+        }
+
+        Answer ansTrue = new Answer("Верю", StateEmoji.OK);
+        Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
+        Answer ansGiveup = new Answer("Сдаюсь", StateEmoji.GIVEUP);
+
+        Question question = new Question(
+                current.getText(),
                 List.of(ansTrue, ansFalse, ansGiveup)
         );
 
