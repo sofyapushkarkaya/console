@@ -159,6 +159,12 @@ public class BelieveGame implements Bot {
                 platform.sendMessage(userId,
                         "Вы уже отвечали на факт дня сегодня! Возвращайтесь завтра после 12:00.\n" +
                                 "Ваша серия: " + stats.streak + " дней подряд.");
+                session.resetGame();
+                session.resetStats();
+
+                platform.sendMessage(userId, "Игра перезапущена! Выбери категорию:");
+                selectCategory(userId, session);
+
                 return;
             }
 
