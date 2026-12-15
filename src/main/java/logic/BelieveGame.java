@@ -51,6 +51,30 @@ public class BelieveGame implements Bot {
         return sessions;
     }
 
+    private int updateDailyStats(String userId, LocalDate today) {
+        DailyStatsStorage.DailyStats previousStats = dailyStats.get(userId);
+
+        int newStreak;
+
+        if (previousStats == null || previousStats.lastDate == null) {
+            newStreak = 1;
+        } else if (previousStats.lastDate.equals(today)) {
+            return previousStats.streak;
+        } else if (previousStats.lastDate.equals(today.minusDays(1))) {
+            newStreak = previousStats.streak + 1;
+        } else {
+            newStreak = 1;
+        }
+
+        DailyStatsStorage.DailyStats newStats =
+                new DailyStatsStorage.DailyStats(today, newStreak);
+
+        dailyStats.put(userId, newStats);
+        dailyStatsStorage.saveAll(dailyStats);
+
+        return newStreak;
+    }
+
     public void handleTimeout(String userId, UserSession session) {
         platform.sendMessage(userId, "Время вышло! Вы не успели ответить. Это ошибка.");
 
@@ -495,17 +519,11 @@ public class BelieveGame implements Bot {
             }
 
             LocalDate today = dailyFactManager.getCurrentDailyDate();
+
             session.setAnsweringDailyFact(false);
             session.setCurrentStatement(null);
 
-            session.markDailyFactDone(today);
-
-            DailyStatsStorage.DailyStats stats = new DailyStatsStorage.DailyStats(
-                    session.getLastDailyFactDate(),
-                    session.getDailyStreak()
-            );
-            dailyStats.put(userId, stats);
-            dailyStatsStorage.saveAll(dailyStats);
+            int streak = updateDailyStats(userId, today);
 
             if (isCorrectDaily) {
                 platform.sendMessage(userId, "Верно! " + current.getExplanation());
@@ -513,7 +531,10 @@ public class BelieveGame implements Bot {
                 platform.sendMessage(userId, "Неверно! " + current.getExplanation());
             }
 
-            platform.sendMessage(userId, "Ваша серия: " + session.getDailyStreak() + " дней подряд");
+            platform.sendMessage(
+                    userId,
+                    "Ваша серия: " + streak + " дней подряд"
+            );
 
             session.resetGame();
             platform.sendMessage(userId, "Выбери категорию:");
