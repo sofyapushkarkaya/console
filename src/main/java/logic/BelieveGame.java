@@ -175,6 +175,7 @@ public class BelieveGame implements Bot {
             session.setReportStep(ReportStep.DO_NOTHING);
             session.setCurrentStatement(dailyStatement);
             session.setAnsweringDailyFact(true);
+            session.resetTimer();
 
             Answer ansTrue = new Answer("Верю", StateEmoji.OK);
             Answer ansFalse = new Answer("Не верю", StateEmoji.CROSS);
