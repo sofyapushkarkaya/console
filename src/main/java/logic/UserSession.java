@@ -41,6 +41,66 @@ public class UserSession {
     // Режим Daily Facts
     private boolean answeringDailyFact = false;
 
+    // Сохранённый контекст обычной игры
+    private List<Integer> savedUnaskedIds;
+    private List<Integer> savedAskedIds;
+    private Statement savedCurrentStatement;
+    private Integer savedCurrentStatementId;
+
+    private int savedCorrectAnswers;
+    private int savedTotalAnswers;
+    private int savedWrongStreak;
+
+    public void saveGameContext() {
+        savedUnaskedIds = unaskedIds == null
+                ? null : new ArrayList<>(unaskedIds);
+
+        savedAskedIds = askedIds == null
+                ? null : new ArrayList<>(askedIds);
+
+        savedCurrentStatement = currentStatement;
+        savedCurrentStatementId = currentStatementId;
+
+        savedCorrectAnswers = correctAnswers;
+        savedTotalAnswers = totalAnswers;
+        savedWrongStreak = wrongStreak;
+
+        savedDifficulty = difficulty;
+    }
+    public boolean restoreGameContext() {
+        if (savedUnaskedIds == null && savedAskedIds == null) {
+            return false;
+        }
+
+        unaskedIds = savedUnaskedIds == null
+                ? null : new ArrayList<>(savedUnaskedIds);
+
+        askedIds = savedAskedIds == null
+                ? null : new ArrayList<>(savedAskedIds);
+
+        currentStatement = savedCurrentStatement;
+        currentStatementId = savedCurrentStatementId;
+
+        correctAnswers = savedCorrectAnswers;
+        totalAnswers = savedTotalAnswers;
+        wrongStreak = savedWrongStreak;
+
+        difficulty = savedDifficulty;
+
+        answeringDailyFact = false;
+        resetTimer();
+
+        // Очищаем сохранённые данные после восстановления
+        savedUnaskedIds = null;
+        savedAskedIds = null;
+        savedCurrentStatement = null;
+        savedCurrentStatementId = null;
+
+        return true;
+    }
+
+    private Difficulty savedDifficulty;
+
     public UserSession(String userId) {
         this.userId = userId;
     }
